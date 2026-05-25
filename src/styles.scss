@@ -112,3 +112,30 @@ footer {
     width: 55vw;
 }
 
+/* ngx-mat-select-search: keep the search header pinned on scroll.
+   Without these rules the input scrolls with the options and the first
+   option overlaps the placeholder text — visible in the tag filter. */
+.mat-mdc-select-panel {
+    .mat-mdc-option:has(ngx-mat-select-search) {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #303030;
+        padding: 0;
+    }
+    .mat-mdc-select-search-inner,
+    ngx-mat-select-search {
+        background: #303030;
+    }
+}
+
+/* Allow component-scoped mat-icon sizing to actually take effect — Material
+   icons set their own font-size which beats parent component styles unless
+   the rule is global. */
+.graph-empty-icon.mat-icon {
+    font-size: 64px !important;
+    height: 64px !important;
+    width: 64px !important;
+    line-height: 64px !important;
+}
+
