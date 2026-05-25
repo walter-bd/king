@@ -15,6 +15,7 @@ import {catchError, map} from 'rxjs/operators';
 import {DataSet, Network} from 'vis-network/standalone';
 import {ApiService} from '../../services/api.service';
 import {DialogHelperService} from '../../services/dialog-helper.service';
+import {EntityChangeService} from '../../services/entity-change.service';
 import {GlobalsService} from '../../services/globals.service';
 import {ToastService} from '../../services/toast.service';
 import {FormControl} from "@angular/forms";
@@ -54,6 +55,9 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
     enabledPlugins = [];
     // Filtros del grafo
     graphFilter = {tag: '', element: 'all', mode: false};
+    // True once the graph has been populated at least once (via tag filter or "Load all").
+    // Drives empty-state UI and gates auto-refresh on entity changes.
+    graphLoaded = false;
     // Posibles tipos de nodos que tienen acciones propias
     groupsInfo = ['service', 'route', 'upstream', 'target', 'plugin'];
     othersInfo = ['acl', 'key', 'jwt'];
@@ -88,7 +92,8 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
     protected _onDestroy = new Subject<void>();
 
     constructor(private api: ApiService, private route: Router, private toast: ToastService, private globals: GlobalsService,
-                private translate: TranslateService, private dialogHelper: DialogHelperService) {
+                private translate: TranslateService, private dialogHelper: DialogHelperService,
+                private entityChange: EntityChangeService) {
         const lastFilters = localStorage.getItem('kongLastFilters');
         if (lastFilters && lastFilters !== '') {
             try {
@@ -102,6 +107,11 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
     }
 
     ngOnInit(): void {
+        // Auto-repaint graph whenever any entity changes (own actions or other routes)
+        this.entityChange.changes$
+            .pipe(takeUntil(this._onDestroy))
+            .subscribe(() => this.populateGraph());
+
         this.dialogHelper.getRouterMode().then(() => {
             // Si no estoy en modo expressions cambio la tabla
             if (this.globals.ROUTER_MODE !== 'expressions') {
@@ -235,33 +245,44 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
      Llama al API y genera nodos y edges
      */
     populateGraph(loadTags = true) {
-        // Solo cargo datos en el grafo si estoy filtrando por etiquetas
-        if (!this.isTagfilterEmpty()) {
-            this.loading = true;
-            this.selection = '';
+        // Carga datos si el usuario ha seleccionado un filtro de tag, O si ya cargó el grafo
+        // anteriormente (vía "Load all" o tag) — en ese caso refresco para reflejar cambios.
+        // Si no, dejo el grafo en estado vacío para no sobrecargar con instalaciones grandes.
+        if (this.isTagfilterEmpty() && !this.graphLoaded) {
+            this.loading = false;
+            return;
+        }
 
-            // Guardo la posición
+        this.loading = true;
+        this.selection = '';
+
+        // Guardo la posición sólo si el network ya existe
+        if (this.network) {
             this.lastPosition.scale = this.network.getScale();
             this.lastPosition.position = this.network.getViewPosition();
-
-            // Recojo las tags por si hay nuevas
-            if (loadTags) {
-                this.getTags();
-            }
-
-            // Llamo al API por la información para pintar el grafo
-            this.getGraphDataFromApi().subscribe((value) => {
-                this.dataApi = value;
-                this.filterGraphByTag();
-            });
-        } else {
-            // No estoy filtrando por tags, cargaré solo parte de los datos por si son demasiados que no se rompa
-            this.loading = false;
-            /* this.getGraphDataFromApi(true).subscribe((value) => {
-                 this.dataApi = value;
-                 this.filterGraphByTag();
-             });*/
         }
+
+        // Recojo las tags por si hay nuevas
+        if (loadTags) {
+            this.getTags();
+        }
+
+        // Llamo al API por la información para pintar el grafo
+        this.getGraphDataFromApi().subscribe((value) => {
+            this.dataApi = value;
+            this.filterGraphByTag();
+            this.graphLoaded = true;
+        });
+    }
+
+    /**
+     Carga el grafo completo sin filtro de tag (botón "Load all" del estado vacío).
+     Riesgo: en instalaciones grandes puede ser lento — por eso requiere acción explícita.
+     */
+    loadAll() {
+        // Marco como cargado para que populateGraph proceda sin requerir tag
+        this.graphLoaded = true;
+        this.populateGraph();
     }
 
     /**
@@ -389,31 +410,29 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
 
         // Filtro los elementos para dejar solo los que no tengan etiquetas
         if (this.graphFilter.element === 'untagged') {
-            // Me quedo sólo con los primeros 500 elementos de cada uno, y si me paso pongo mensaje
-            if (this.dataApi.services.length > 500 || this.dataApi.routes.length > 500 || this.dataApi.upstreams.length > 500 || this.dataApi.plugins.length > 500 || this.dataApi.consumers.length > 500) {
+            const isUntagged = (o) => (o.tags === undefined || o.tags === null || o.tags.length === 0);
+
+            // Filtrar primero por untagged, luego limitar a 500. Antes se cortaba en 500 ANTES
+            // de filtrar, perdiendo elementos untagged que estuvieran más allá del índice 500.
+            newData.services = _filter(this.dataApi.services, isUntagged);
+            newData.routes = _filter(this.dataApi.routes, isUntagged);
+            newData.upstreams = _filter(this.dataApi.upstreams, isUntagged);
+            newData.consumers = _filter(this.dataApi.consumers, isUntagged);
+            newData.plugins = _filter(this.dataApi.plugins, isUntagged);
+
+            // Aviso si se trunca alguna categoría
+            const truncated = newData.services.length > 500 || newData.routes.length > 500
+                || newData.upstreams.length > 500 || newData.plugins.length > 500
+                || newData.consumers.length > 500;
+            if (truncated) {
                 this.toast.info('architect.there_are_more', '', {timeOut: 8000, extendedTimeOut: 15000});
             }
 
-            newData.services = this.dataApi.services.slice(0, 500);
-            newData.routes = this.dataApi.routes.slice(0, 500);
-            newData.upstreams = this.dataApi.upstreams.slice(0, 500);
-            newData.consumers = this.dataApi.consumers.slice(0, 500);
-            newData.plugins = this.dataApi.plugins.slice(0, 500);
-            newData.services = _filter(newData.services, function (o) {
-                return (o.tags === undefined || o.tags === null || o.tags.length === 0)
-            });
-            newData.routes = _filter(newData.routes, function (o) {
-                return (o.tags === undefined || o.tags === null || o.tags.length === 0)
-            });
-            newData.upstreams = _filter(newData.upstreams, function (o) {
-                return (o.tags === undefined || o.tags === null || o.tags.length === 0)
-            });
-            newData.consumers = _filter(newData.consumers, function (o) {
-                return (o.tags === undefined || o.tags === null || o.tags.length === 0)
-            });
-            newData.plugins = _filter(newData.plugins, function (o) {
-                return (o.tags === undefined || o.tags === null || o.tags.length === 0)
-            });
+            newData.services = newData.services.slice(0, 500);
+            newData.routes = newData.routes.slice(0, 500);
+            newData.upstreams = newData.upstreams.slice(0, 500);
+            newData.consumers = newData.consumers.slice(0, 500);
+            newData.plugins = newData.plugins.slice(0, 500);
         }
 
         this.graphFilter.tag = this.tagSelectedCtrl.value.join('###');
@@ -478,16 +497,16 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
 
                     // Si no he generado previamente el nodo de upstream ya
                     if (this.data.nodes.get(up.id) === null) {
-                        // Health del upstream
-                        let hu;
+                        // Health del upstream — initialize safely so a failed/missing health response
+                        // can never crash the graph build (orphan upstreams, network errors, etc.)
+                        let hu: any = {data: {health: 'UNKNOWN'}};
                         try {
-                            hu = await firstValueFrom(this.api.getUpstreamHealth(up.id));
+                            const res = await firstValueFrom(this.api.getUpstreamHealth(up.id));
+                            if (res?.['data']?.health) {
+                                hu = res;
+                            }
                         } catch (err) {
                             this.toast.error('error.get_data');
-                        } finally {
-                            if (!hu['data'] || !hu['data'].health) {
-                                hu = {data: {health: 'UNKNOWN'}};
-                            }
                         }
                         const hc = this.getHealthData(hu['data'].health);
 
@@ -518,20 +537,31 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
 
                     // Si no he generado previamente el nodo de upstream ya o lo acabo de crear, genero también los targets
                     if (this.data.nodes.get(up.id) === null || upstreamJustCreated) {
-                        // Busco los targets del upstream
-                        const targets = await firstValueFrom(this.api.getTargets(up.id));
+                        // Busco los targets del upstream — defensive: failed fetch yields empty list
+                        let targetsList: any[] = [];
+                        try {
+                            const targetsRes = await firstValueFrom(this.api.getTargets(up.id));
+                            targetsList = targetsRes?.['data'] ?? [];
+                        } catch (err) {
+                            this.toast.error('error.get_data');
+                        }
+
+                        // Fetch target health ONCE per upstream (was N+1 — once per target)
+                        let healthByTarget: Record<string, any> = {};
+                        if (targetsList.length > 0) {
+                            try {
+                                const htRes = await firstValueFrom(this.api.getUpstreamTargetsHealth(up.id));
+                                (htRes?.['data'] ?? []).forEach(tg => {
+                                    healthByTarget[tg.id] = this.getHealthData(tg.health);
+                                });
+                            } catch (err) {
+                                this.toast.error('error.get_data');
+                            }
+                        }
 
                         // Por cada target creo un nodo
-                        for (const target of targets['data']) {
-                            // Health del upstream
-                            const ht = await firstValueFrom(this.api.getUpstreamTargetsHealth(up.id));
-                            let htc = {};
-                            // Busco el target concreto
-                            ht['data'].forEach(tg => {
-                                if (tg.id === target.id) {
-                                    htc = this.getHealthData(tg.health);
-                                }
-                            });
+                        for (const target of targetsList) {
+                            const htc = healthByTarget[target.id] ?? {};
 
                             const element = generateElement(['Target: ' + target.id, this.translate.instant('target.dialog.weight') + ': ' + target.weight, htc['label'], this.translate.instant('architect.labels') + ': ' + joiner(target.tags, ', ')]);
                             this.data.nodes.add({
@@ -905,9 +935,6 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     addEditRSU(selected = null) {
         this.dialogHelper.addEdit(selected, 'rsu')
-            .then(() => {
-                this.populateGraph();
-            })
             .catch(() => {
             });
     }
@@ -917,9 +944,6 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     addEditService(selected = null) {
         this.dialogHelper.addEdit(selected, 'service')
-            .then(() => {
-                this.populateGraph();
-            })
             .catch(() => {
             });
     }
@@ -929,9 +953,6 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     addEditRoute(selected = null) {
         this.dialogHelper.addEdit(selected, 'route')
-            .then(() => {
-                this.populateGraph();
-            })
             .catch(() => {
             });
     }
@@ -941,9 +962,6 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     addEditUpstream(selected = null) {
         this.dialogHelper.addEdit(selected, 'upstream')
-            .then(() => {
-                this.populateGraph();
-            })
             .catch(() => {
             });
     }
@@ -953,9 +971,6 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     addEditConsumer(selected = null) {
         this.dialogHelper.addEdit(selected, 'consumer')
-            .then(() => {
-                this.populateGraph();
-            })
             .catch(() => {
             });
     }
@@ -976,9 +991,6 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
         }
 
         this.dialogHelper.addEdit(selected, 'plugin', extras)
-            .then(() => {
-                this.populateGraph();
-            })
             .catch(() => {
             });
     }
@@ -988,9 +1000,6 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     addTarget(selected = null) {
         this.dialogHelper.addEdit(selected, 'target')
-            .then(() => {
-                this.populateGraph();
-            })
             .catch(() => {
             });
     }
@@ -1063,9 +1072,6 @@ export class ArchitectComponent implements OnInit, OnDestroy, AfterViewInit {
         if (this.groupsDelete.includes(select.group)) {
             select.data['consumerId'] = select.consumerId;
             this.dialogHelper.deleteElement(select.data, select.group)
-                .then(() => {
-                    this.populateGraph();
-                })
                 .catch(() => {
                 });
         }

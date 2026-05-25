@@ -7,10 +7,11 @@ import {ApiService} from '../../../services/api.service';
 import {sortedUniq as _sortedUniq} from 'lodash';
 import {DialogHelperService} from '../../../services/dialog-helper.service';
 import {ToastService} from '../../../services/toast.service';
+import {EntityChangeService} from '../../../services/entity-change.service';
 import {COMMA, ENTER} from "@angular/cdk/keycodes";
 import {MatChipInputEvent} from "@angular/material/chips";
 import {MatAutocompleteSelectedEvent} from "@angular/material/autocomplete";
-import {Observable, startWith} from "rxjs";
+import {Observable, startWith, Subscription} from "rxjs";
 import {FormControl} from "@angular/forms";
 import {map} from "rxjs/operators";
 
@@ -50,12 +51,17 @@ export class ElementConsumerComponent implements OnInit, OnDestroy {
 
     readonly separatorKeysCodes: number[] = [ENTER, COMMA];
 
-    constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService) {
+    entityChangeSub: Subscription;
+
+    constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('consumer').subscribe(() => this.newSearch());
         this.getConsumers();
         this.getNodeInformation();
 
@@ -172,9 +178,6 @@ export class ElementConsumerComponent implements OnInit, OnDestroy {
      */
     addEditConsumer(selected = null) {
         this.dialogHelper.addEdit(selected, 'consumer')
-            .then(() => {
-                this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-            })
             .catch(error => {
             });
     }
@@ -185,9 +188,6 @@ export class ElementConsumerComponent implements OnInit, OnDestroy {
      */
     delete(select) {
         this.dialogHelper.deleteElement(select, 'consumer')
-            .then(() => {
-                this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-            })
             .catch(error => {
             });
     }

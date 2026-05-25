@@ -6,6 +6,8 @@ import {AutoUnsubscribe} from 'ngx-auto-unsubscribe';
 import {ApiService} from '../../../services/api.service';
 import {DialogHelperService} from '../../../services/dialog-helper.service';
 import {ToastService} from '../../../services/toast.service';
+import {EntityChangeService} from '../../../services/entity-change.service';
+import {Subscription} from 'rxjs';
 
 @AutoUnsubscribe()
 @Component({
@@ -30,12 +32,17 @@ export class ElementVaultComponent implements OnInit, OnDestroy, AfterViewInit {
     // table filter input
     filter = '';
 
-    constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService) {
+    entityChangeSub: Subscription;
+
+    constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('vault').subscribe(() => this.loadData(true, false, true));
     }
 
     ngOnDestroy(): void {
@@ -52,6 +59,7 @@ export class ElementVaultComponent implements OnInit, OnDestroy, AfterViewInit {
         }
         if (restartSearch) {
             this.data = [];
+            this.nextData = null;
         }
 
         this.api.getVaults(1000, this.nextData)
@@ -102,15 +110,6 @@ export class ElementVaultComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     addEdit(selected = null) {
         this.dialogHelper.addEdit(selected, 'vault')
-            .then(() => {
-                if (selected) {
-                    // Edición
-                    this.loadData(false, true, true);
-                } else {
-                    // Creación
-                    this.loadData(true, true, true);
-                }
-            })
             .catch(() => {
             });
     }
@@ -127,9 +126,6 @@ export class ElementVaultComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     delete(select) {
         this.dialogHelper.deleteElement(select, 'vault')
-            .then(() => {
-                this.loadData(false, true, true);
-            })
             .catch(() => {
             });
     }

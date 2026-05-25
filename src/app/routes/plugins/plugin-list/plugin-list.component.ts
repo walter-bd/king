@@ -5,12 +5,13 @@ import {MatSort} from '@angular/material/sort';
 import {MatTableDataSource} from '@angular/material/table';
 import {sortedUniq as _sortedUniq} from 'lodash';
 import {AutoUnsubscribe} from 'ngx-auto-unsubscribe';
-import {forkJoin, Observable, startWith} from 'rxjs';
+import {forkJoin, Observable, startWith, Subscription} from 'rxjs';
 import {map} from 'rxjs/operators';
 import {DialogConfirmComponent} from '../../../components/dialog-confirm/dialog-confirm.component';
 import {ApiService} from '../../../services/api.service';
 import {DialogHelperService} from '../../../services/dialog-helper.service';
 import {ToastService} from '../../../services/toast.service';
+import {EntityChangeService} from '../../../services/entity-change.service';
 import {FormControl} from "@angular/forms";
 import {COMMA, ENTER} from "@angular/cdk/keycodes";
 import {MatChipInputEvent} from "@angular/material/chips";
@@ -55,12 +56,17 @@ export class PluginListComponent implements OnInit, OnDestroy, AfterViewInit {
 
     readonly separatorKeysCodes: number[] = [ENTER, COMMA];
 
-    constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService, private dialog: MatDialog) {
+    entityChangeSub: Subscription;
+
+    constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService, private dialog: MatDialog,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('plugin').subscribe(() => this.newSearch());
     }
 
     ngOnDestroy(): void {
@@ -179,15 +185,6 @@ export class PluginListComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     addEditPlugin(selected = null) {
         this.dialogHelper.addEdit(selected, 'plugin')
-            .then(() => {
-                if (selected) {
-                    // Edición
-                    this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-                } else {
-                    // Creación
-                    this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-                }
-            })
             .catch(() => {
             });
     }
@@ -204,9 +201,6 @@ export class PluginListComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     delete(select) {
         this.dialogHelper.deleteElement(select, 'plugin')
-            .then(() => {
-                this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-            })
             .catch(() => {
             });
     }

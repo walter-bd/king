@@ -7,6 +7,8 @@ import {AutoUnsubscribe} from 'ngx-auto-unsubscribe';
 import {ApiService} from '../../../services/api.service';
 import {DialogHelperService} from '../../../services/dialog-helper.service';
 import {ToastService} from '../../../services/toast.service';
+import {EntityChangeService} from '../../../services/entity-change.service';
+import {Subscription} from 'rxjs';
 
 @AutoUnsubscribe()
 @Component({
@@ -28,12 +30,17 @@ export class CertificateSniComponent implements OnInit, OnDestroy, AfterViewInit
     input = '';
     filter = '';
 
-    constructor(private api: ApiService, private toast: ToastService, private route: Router, private dialogHelper: DialogHelperService) {
+    entityChangeSub: Subscription;
+
+    constructor(private api: ApiService, private toast: ToastService, private route: Router, private dialogHelper: DialogHelperService,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('sni').subscribe(() => this.reloadData());
     }
 
     ngOnDestroy(): void {
@@ -91,15 +98,6 @@ export class CertificateSniComponent implements OnInit, OnDestroy, AfterViewInit
      */
     addEditSni(selected = null) {
         this.dialogHelper.addEdit(selected, 'sni')
-            .then(() => {
-                if (selected) {
-                    // Edición
-                    this.reloadData();
-                } else {
-                    // Creación
-                    this.reloadData(true);
-                }
-            })
             .catch(() => {});
     }
 
@@ -108,7 +106,6 @@ export class CertificateSniComponent implements OnInit, OnDestroy, AfterViewInit
      */
     delete(select) {
         this.dialogHelper.deleteElement(select, 'sni')
-            .then(() => { this.reloadData(); })
             .catch(() => {});
     }
 

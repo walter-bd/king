@@ -9,7 +9,8 @@ import {AutoUnsubscribe} from 'ngx-auto-unsubscribe';
 import {ApiService} from '../../../services/api.service';
 import {DialogHelperService} from '../../../services/dialog-helper.service';
 import {ToastService} from '../../../services/toast.service';
-import {Observable, startWith} from "rxjs";
+import {EntityChangeService} from '../../../services/entity-change.service';
+import {Observable, startWith, Subscription} from "rxjs";
 import {FormControl} from "@angular/forms";
 import {COMMA, ENTER} from "@angular/cdk/keycodes";
 import {map} from "rxjs/operators";
@@ -53,13 +54,18 @@ export class AccessJwtComponent implements OnInit, OnDestroy {
 
     readonly separatorKeysCodes: number[] = [ENTER, COMMA];
 
+    entityChangeSub: Subscription;
+
     constructor(private api: ApiService, private toast: ToastService, private route: Router, private dialogHelper: DialogHelperService,
-                private translate: TranslateService) {
+                private translate: TranslateService,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('jwt').subscribe(() => this.newSearch());
         this.getJwtTokens();
         this.getConsumers();
 
@@ -211,9 +217,6 @@ export class AccessJwtComponent implements OnInit, OnDestroy {
             consumerId: select.consumer.id,
             name: this.showKey(select.key, false) + ' [' + this.translate.instant('text.consumer') + ' ' + this.consumers[select.consumer.id] + ']'
         }, 'jwt')
-            .then(() => {
-                this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-            })
             .catch(error => {
             });
     }

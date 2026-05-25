@@ -2,11 +2,12 @@ import {AfterViewInit, Component, OnInit, ViewChild} from '@angular/core';
 import {MatPaginator} from '@angular/material/paginator';
 import {MatSort} from '@angular/material/sort';
 import {MatTableDataSource} from '@angular/material/table';
-import {firstValueFrom, Observable, startWith} from 'rxjs';
+import {firstValueFrom, Observable, startWith, Subscription} from 'rxjs';
 import {sortedUniq as _sortedUniq} from 'lodash';
 import {ApiService} from '../../../services/api.service';
 import {DialogHelperService} from '../../../services/dialog-helper.service';
 import {ToastService} from '../../../services/toast.service';
+import {EntityChangeService} from '../../../services/entity-change.service';
 import {AutoUnsubscribe} from "ngx-auto-unsubscribe";
 import {FormControl} from "@angular/forms";
 import {COMMA, ENTER} from "@angular/cdk/keycodes";
@@ -50,12 +51,17 @@ export class ElementUpstreamComponent implements OnInit, AfterViewInit {
     readonly separatorKeysCodes: number[] = [ENTER, COMMA];
     healths = {};
 
-    constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService) {
+    entityChangeSub: Subscription;
+
+    constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('upstream', 'target').subscribe(() => this.newSearch());
     }
 
     ngOnDestroy(): void {
@@ -178,15 +184,6 @@ export class ElementUpstreamComponent implements OnInit, AfterViewInit {
      */
     addEdit(selected = null) {
         this.dialogHelper.addEdit(selected, 'upstream')
-            .then(() => {
-                if (selected) {
-                    // Edición
-                    this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-                } else {
-                    // Creación
-                    this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-                }
-            })
             .catch(() => {});
     }
 
@@ -202,9 +199,6 @@ export class ElementUpstreamComponent implements OnInit, AfterViewInit {
      */
     delete(select) {
         this.dialogHelper.deleteElement(select, 'upstream')
-            .then(() => {
-                this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-                            })
             .catch(() => {});
     }
 
@@ -223,7 +217,6 @@ export class ElementUpstreamComponent implements OnInit, AfterViewInit {
         event.stopPropagation();
 
         this.dialogHelper.deleteElement(target, 'target')
-            .then(() => { this.loadData(); })
             .catch(() => {});
     }
 

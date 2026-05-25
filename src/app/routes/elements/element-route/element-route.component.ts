@@ -8,7 +8,8 @@ import {ApiService} from '../../../services/api.service';
 import {DialogHelperService} from '../../../services/dialog-helper.service';
 import {GlobalsService} from '../../../services/globals.service';
 import {ToastService} from '../../../services/toast.service';
-import {Observable, startWith} from "rxjs";
+import {EntityChangeService} from '../../../services/entity-change.service';
+import {Observable, startWith, Subscription} from "rxjs";
 import {FormControl} from "@angular/forms";
 import {COMMA, ENTER} from "@angular/cdk/keycodes";
 import {map} from "rxjs/operators";
@@ -53,12 +54,17 @@ export class ElementRouteComponent implements OnInit, OnDestroy, AfterViewInit {
 
     readonly separatorKeysCodes: number[] = [ENTER, COMMA];
 
-    constructor(private api: ApiService, private toast: ToastService, private globals: GlobalsService, private dialogHelper: DialogHelperService) {
+    entityChangeSub: Subscription;
+
+    constructor(private api: ApiService, private toast: ToastService, private globals: GlobalsService, private dialogHelper: DialogHelperService,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('route').subscribe(() => this.newSearch());
     }
 
     ngOnDestroy(): void {
@@ -177,15 +183,6 @@ export class ElementRouteComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     addEdit(selected = null) {
         this.dialogHelper.addEdit(selected, 'route')
-            .then(() => {
-                if (selected) {
-                    // Edición
-                    this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-                } else {
-                    // Creación
-                    this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-                }
-            })
             .catch(() => {
             });
     }
@@ -202,9 +199,6 @@ export class ElementRouteComponent implements OnInit, OnDestroy, AfterViewInit {
      */
     delete(select) {
         this.dialogHelper.deleteElement(select, 'route')
-            .then(() => {
-                this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-            })
             .catch(() => {
             });
     }

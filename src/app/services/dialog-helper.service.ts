@@ -23,6 +23,7 @@ import {DialogNewTargetComponent} from '../components/dialog-new-target/dialog-n
 import {DialogNewUpstreamComponent} from '../components/dialog-new-upstream/dialog-new-upstream.component';
 import {DialogNewVaultComponent} from '../components/dialog-new-vault/dialog-new-vault.component';
 import {ApiService} from './api.service';
+import {EntityChangeService, EntityType} from './entity-change.service';
 import {GlobalsService} from './globals.service';
 import {ToastService} from './toast.service';
 import {DialogInfoOauth2Component} from "../components/dialog-info-oauth2/dialog-info-oauth2.component";
@@ -35,7 +36,8 @@ import {
 })
 export class DialogHelperService {
 
-    constructor(private dialog: MatDialog, private api: ApiService, private toast: ToastService, private globals: GlobalsService) {
+    constructor(private dialog: MatDialog, private api: ApiService, private toast: ToastService, private globals: GlobalsService,
+                private entityChange: EntityChangeService) {
     }
 
 
@@ -104,6 +106,15 @@ export class DialogHelperService {
             });
             dialogRef.afterClosed().subscribe(result => {
                 if (result !== null && result !== 'null') {
+                    // 'rsu' creates service+route+upstream — emit all three so each list refreshes
+                    const emitTypes: EntityType[] = group === 'rsu'
+                        ? ['service', 'route', 'upstream']
+                        : [group as EntityType];
+                    emitTypes.forEach(t => this.entityChange.emit({
+                        type: t,
+                        op: selected ? 'update' : 'create',
+                        id: selectedId
+                    }));
                     resolve();
                 } else {
                     reject();
@@ -180,6 +191,10 @@ export class DialogHelperService {
      */
     deleteElement(select, group) {
         return new Promise<void>((resolve, reject) => {
+            const emitDeleted = () => {
+                this.entityChange.emit({type: group as EntityType, op: 'delete', id: select?.id});
+                resolve();
+            };
             let opt = {
                 data: {}
             };
@@ -293,7 +308,7 @@ export class DialogHelperService {
                             this.api.deleteService(select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.name});
-                                    resolve();
+                                    emitDeleted();
                                 },
                                 error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
@@ -305,7 +320,7 @@ export class DialogHelperService {
                             this.api.deleteRoute(select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.name});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -316,7 +331,7 @@ export class DialogHelperService {
                             this.api.deleteUpstream(select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.name});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -327,7 +342,7 @@ export class DialogHelperService {
                             this.api.deleteConsumer(select.consumerId).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: (select.username || select.custom_id)});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -338,7 +353,7 @@ export class DialogHelperService {
                             this.api.deleteVault(select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.name});
-                                    resolve();
+                                    emitDeleted();
                                 },
                                 error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
@@ -350,7 +365,7 @@ export class DialogHelperService {
                             this.api.deleteTarget(select.id, select.upstream.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.target});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -361,7 +376,7 @@ export class DialogHelperService {
                             this.api.deleteSni(select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.name});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -372,7 +387,7 @@ export class DialogHelperService {
                             this.api.deleteCertificate(select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.id});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -383,7 +398,7 @@ export class DialogHelperService {
                             this.api.deleteCACertificate(select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.id});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -394,7 +409,7 @@ export class DialogHelperService {
                             this.api.deletePlugin(select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.id});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -405,7 +420,7 @@ export class DialogHelperService {
                             this.api.deleteConsumerAcl(select.consumerId, select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.name});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -416,7 +431,7 @@ export class DialogHelperService {
                             this.api.deleteConsumerBasicAuth(select.consumerId, select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.name});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -427,7 +442,7 @@ export class DialogHelperService {
                             this.api.deleteConsumerApiKey(select.consumerId, select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.name});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -438,7 +453,7 @@ export class DialogHelperService {
                             this.api.deleteConsumerJwtToken(select.consumerId, select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.name});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();
@@ -449,7 +464,7 @@ export class DialogHelperService {
                             this.api.deleteConsumerOAuthApp(select.consumerId, select.id).subscribe({
                                 next: () => {
                                     this.toast.success('text.id_extra', 'success.delete_' + group, {msgExtra: select.name});
-                                    resolve();
+                                    emitDeleted();
                                 }, error: (error) => {
                                     this.toast.error_general(error, {disableTimeOut: true});
                                     reject();

@@ -7,6 +7,8 @@ import {AutoUnsubscribe} from 'ngx-auto-unsubscribe';
 import {ApiService} from '../../../services/api.service';
 import {DialogHelperService} from '../../../services/dialog-helper.service';
 import {ToastService} from '../../../services/toast.service';
+import {EntityChangeService} from '../../../services/entity-change.service';
+import {Subscription} from 'rxjs';
 
 @AutoUnsubscribe()
 @Component({
@@ -27,12 +29,17 @@ export class CertificateCacertComponent implements OnInit, OnDestroy {
     input = '';
     filter = '';
 
-    constructor(private api: ApiService, private toast: ToastService, private route: Router, private dialogHelper: DialogHelperService) {
+    entityChangeSub: Subscription;
+
+    constructor(private api: ApiService, private toast: ToastService, private route: Router, private dialogHelper: DialogHelperService,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('cacert').subscribe(() => this.reloadData());
         this.getCerts();
     }
 
@@ -79,15 +86,6 @@ export class CertificateCacertComponent implements OnInit, OnDestroy {
      */
     addEditCert(selected = null) {
         this.dialogHelper.addEdit(selected, 'cacert')
-            .then(() => {
-                if (selected) {
-                    // Edición
-                    this.reloadData();
-                } else {
-                    // Creación
-                    this.reloadData(true);
-                }
-            })
             .catch(() => {});
     }
 
@@ -96,7 +94,6 @@ export class CertificateCacertComponent implements OnInit, OnDestroy {
      */
     delete(select) {
         this.dialogHelper.deleteElement(select, 'cacert')
-            .then(() => { this.reloadData(); })
             .catch(() => {});
     }
 

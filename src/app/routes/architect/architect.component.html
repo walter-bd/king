@@ -87,6 +87,19 @@
         </div>
 
         <div id="node-network"></div>
+
+        <!-- Empty-state overlay: graph is intentionally blank on first load unless a tag filter is set
+             (avoids overloading the UI on large Kong installs). User can either pick a tag above or force-load all. -->
+        <div *ngIf="!graphLoaded && isTagfilterEmpty() && !loading"
+             class="graph-empty-state" fxLayout="column" fxLayoutAlign="center center">
+            <mat-icon class="graph-empty-icon">blur_on</mat-icon>
+            <h2>{{ 'architect.empty_state_title' | translate }}</h2>
+            <p>{{ 'architect.empty_state_hint' | translate }}</p>
+            <button (click)="loadAll()" color="primary" mat-raised-button>
+                <mat-icon>download</mat-icon>&nbsp;{{ 'architect.empty_state_load_all' | translate }}
+            </button>
+            <p class="graph-empty-warning">{{ 'architect.empty_state_warning' | translate }}</p>
+        </div>
     </div>
 
     <!-- Contenedor de acciones derecho -->

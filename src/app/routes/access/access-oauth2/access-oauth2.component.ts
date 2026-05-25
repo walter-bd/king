@@ -6,10 +6,11 @@ import {MatPaginator} from "@angular/material/paginator";
 import {MatSort} from "@angular/material/sort";
 import {ApiService} from "../../../services/api.service";
 import {ToastService} from "../../../services/toast.service";
+import {EntityChangeService} from '../../../services/entity-change.service';
 import {Router} from "@angular/router";
 import {DialogHelperService} from "../../../services/dialog-helper.service";
 import {TranslateService} from "@ngx-translate/core";
-import {Observable, startWith} from "rxjs";
+import {Observable, startWith, Subscription} from "rxjs";
 import {FormControl} from "@angular/forms";
 import {COMMA, ENTER} from "@angular/cdk/keycodes";
 import {map} from "rxjs/operators";
@@ -53,13 +54,18 @@ export class AccessOauth2Component implements OnInit, OnDestroy {
 
     readonly separatorKeysCodes: number[] = [ENTER, COMMA];
 
+    entityChangeSub: Subscription;
+
     constructor(private api: ApiService, private toast: ToastService, private route: Router, private dialogHelper: DialogHelperService,
-                private translate: TranslateService) {
+                private translate: TranslateService,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('oauth2').subscribe(() => this.newSearch());
         this.getOAuthApps();
         this.getConsumers();
 
@@ -211,9 +217,6 @@ export class AccessOauth2Component implements OnInit, OnDestroy {
             consumerId: select.consumer.id,
             name: select.name + ' [' + this.translate.instant('text.consumer') + ' ' + this.consumers[select.consumer.id] + ']'
         }, 'oauth2')
-            .then(() => {
-                this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-            })
             .catch(error => {
             });
     }

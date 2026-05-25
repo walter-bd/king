@@ -9,7 +9,8 @@ import {AutoUnsubscribe} from 'ngx-auto-unsubscribe';
 import {ApiService} from '../../../services/api.service';
 import {DialogHelperService} from '../../../services/dialog-helper.service';
 import {ToastService} from '../../../services/toast.service';
-import {Observable, startWith} from "rxjs";
+import {EntityChangeService} from '../../../services/entity-change.service';
+import {Observable, startWith, Subscription} from "rxjs";
 import {FormControl} from "@angular/forms";
 import {COMMA, ENTER} from "@angular/cdk/keycodes";
 import {map} from "rxjs/operators";
@@ -54,13 +55,18 @@ export class AccessBasicComponent implements OnInit, OnDestroy {
 
     readonly separatorKeysCodes: number[] = [ENTER, COMMA];
 
+    entityChangeSub: Subscription;
+
     constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService,
-                private translate: TranslateService) {
+                private translate: TranslateService,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('basic').subscribe(() => this.newSearch());
         this.getBasicAuths();
         this.getConsumers();
 
@@ -208,9 +214,6 @@ export class AccessBasicComponent implements OnInit, OnDestroy {
             consumerId: select.consumer.id,
             name: select.username + ' [' + this.translate.instant('text.consumer') + ' ' + this.consumers[select.consumer.id] + ']'
         }, 'basic')
-            .then(() => {
-                this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-            })
             .catch(error => {
             });
     }

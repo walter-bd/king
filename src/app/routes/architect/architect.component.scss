@@ -48,6 +48,49 @@ div#node-network:focus {
     outline: none !important;
 }
 
+.graph-empty-state {
+    position: absolute;
+    top: 55px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    color: #CCCCCC;
+    text-align: center;
+    padding: 2rem;
+    pointer-events: none;
+
+    h2 {
+        margin: 0.5rem 0 0.25rem;
+        font-weight: 300;
+    }
+
+    p {
+        margin: 0.25rem 0 1rem;
+        max-width: 480px;
+        opacity: 0.75;
+    }
+
+    button {
+        pointer-events: auto;
+    }
+
+    .graph-empty-icon {
+        font-size: 64px;
+        height: 64px;
+        width: 64px;
+        color: #009789;
+        opacity: 0.6;
+    }
+
+    .graph-empty-warning {
+        font-size: 0.8rem;
+        font-style: italic;
+        opacity: 0.55;
+        margin-top: 1rem;
+        max-width: 400px;
+    }
+}
+
 .mat-mdc-list-base .mat-mdc-list-item {
     height: 45px !important;
 }

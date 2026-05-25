@@ -16,13 +16,10 @@ export class ApiService {
       Manage the errors
      */
     handleError(error: HttpErrorResponse) {
-        let errorMessage;
-        if (error['error']['message']) {
-            errorMessage = error.error.message;
-        } else {
-            errorMessage = `Code: ${error.status}. Error: ${error.message}`;
-        }
-        return throwError({code: error.status, message: errorMessage});
+        // Guard against missing nested error payload (Kong may return text/empty body on 5xx)
+        const errorMessage = error?.error?.message
+            ?? `Code: ${error?.status}. Error: ${error?.message}`;
+        return throwError(() => ({code: error?.status, message: errorMessage}));
     }
 
     parseOffsetAndTags(offset, tags = null, tagsAnd = true) {

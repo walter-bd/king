@@ -6,8 +6,9 @@ import {sortedUniq as _sortedUniq} from 'lodash';
 import {AutoUnsubscribe} from 'ngx-auto-unsubscribe';
 import {ApiService} from '../../../services/api.service';
 import {DialogHelperService} from '../../../services/dialog-helper.service';
+import {EntityChangeService} from '../../../services/entity-change.service';
 import {ToastService} from '../../../services/toast.service';
-import {Observable, startWith} from "rxjs";
+import {Observable, startWith, Subscription} from "rxjs";
 import {map} from "rxjs/operators";
 import {MatChipInputEvent} from "@angular/material/chips";
 import {MatAutocompleteSelectedEvent} from "@angular/material/autocomplete";
@@ -49,12 +50,17 @@ export class ElementServiceComponent implements OnInit, OnDestroy, AfterViewInit
 
     readonly separatorKeysCodes: number[] = [ENTER, COMMA];
 
-    constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService) {
+    entityChangeSub: Subscription;
+
+    constructor(private api: ApiService, private toast: ToastService, private dialogHelper: DialogHelperService,
+                private entityChange: EntityChangeService) {
     }
 
     ngOnInit(): void {
         // Aquí para que no error de ExpressionChangedAfterItHasBeenCheckedError
         this.loading = true;
+
+        this.entityChangeSub = this.entityChange.onTypes('service').subscribe(() => this.newSearch());
     }
 
     ngOnDestroy(): void {
@@ -147,18 +153,7 @@ export class ElementServiceComponent implements OnInit, OnDestroy, AfterViewInit
         Añade un servicio nuevo
      */
     addEdit(selected = null) {
-        this.dialogHelper.addEdit(selected, 'service')
-            .then(() => {
-                if (selected) {
-                    // Edición
-                    this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-                } else {
-                    // Creación
-                    this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-                }
-            })
-            .catch(() => {
-            });
+        this.dialogHelper.addEdit(selected, 'service').catch(() => {});
     }
 
     /*
@@ -172,12 +167,7 @@ export class ElementServiceComponent implements OnInit, OnDestroy, AfterViewInit
         Borra el elemento seleccionado
      */
     delete(select) {
-        this.dialogHelper.deleteElement(select, 'service')
-            .then(() => {
-                this.toast.info('element.need_to_reload', '', {timeOut: 8000, extendedTimeOut: 15000});
-            })
-            .catch(() => {
-            });
+        this.dialogHelper.deleteElement(select, 'service').catch(() => {});
     }
 
 
